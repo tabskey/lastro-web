@@ -1,0 +1,53 @@
+# Upstream blocks (not variables in proxy_pass) so no `resolver` is needed: names are resolved at startup
+# using the container's own DNS, which works the same on Docker and Podman.
+# Limit: nginx fails to start if a backend name does not resolve yet; let compose start the APIs first.
+upstream customers_upstream { server ${CUSTOMERS_UPSTREAM}; }
+upstream proposals_upstream { server ${PROPOSALS_UPSTREAM}; }
+upstream cards_upstream { server ${CARDS_UPSTREAM}; }
+
+server {
+    listen 8080;
+    server_tokens off;
+    root /usr/share/nginx/html;
+
+    gzip on;
+    gzip_types text/plain text/css application/javascript application/json image/svg+xml;
+
+    proxy_http_version 1.1;
+    # Backend caps register at 16 KB; this only rejects oversized bodies earlier.
+    client_max_body_size 64k;
+    proxy_set_header Host $http_host;
+    proxy_set_header X-Forwarded-Host $http_host;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Real-IP $remote_addr;
+
+    # Mirrors proxy.config.ts. No URI on proxy_pass: the path goes through unchanged.
+    # Cookies are not rewritten: same origin, refresh cookie is Path=/api/v1/auth.
+    location /api/v1/clientes { proxy_pass http://customers_upstream; }
+    location /api/v1/auth { proxy_pass http://customers_upstream; }
+    location /api/v1/propostas { proxy_pass http://proposals_upstream; }
+    location /api/v1/cartoes { proxy_pass http://cards_upstream; }
+    # Unknown /api paths get a real backend 404 instead of index.html.
+    location /api { proxy_pass http://customers_upstream; }
+
+    location /assets/ {
+        add_header Cache-Control "public, max-age=31536000, immutable";
+        include /etc/nginx/security-headers.conf;
+    }
+
+    location = /index.html {
+        add_header Cache-Control "no-cache";
+        include /etc/nginx/security-headers.conf;
+    }
+
+    location = /theme-init.js {
+        add_header Cache-Control "no-cache";
+        include /etc/nginx/security-headers.conf;
+    }
+
+    location / {
+        include /etc/nginx/security-headers.conf;
+        try_files $uri /index.html;
+    }
+}

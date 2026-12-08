@@ -22,6 +22,8 @@ jobs:
       - run: npx tsc -b
       - run: npm run test -- --coverage
       - run: npm run build
+      - run: docker build -t lastro-web .
+      - run: docker run --rm --add-host customers:127.0.0.1 --add-host proposals:127.0.0.1 --add-host cards:127.0.0.1 lastro-web nginx -t
       - uses: actions/upload-artifact@v5
         if: always()
         with:
