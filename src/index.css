@@ -20,9 +20,18 @@
   --text-logo: 22px;
   --text-body: 15px;
   --text-label: 13px;
+  --text-card-brand: 15px;
+  --text-card-number: 18px;
+  --text-card-number--line-height: 24px;
+  --text-card-limit: 18px;
+  --text-card-limit--line-height: 26px;
   --text-hero: 32px;
   --text-hero--line-height: 38px;
   --tracking-brand: -0.03em;
+  --tracking-card-brand: -0.02em;
+  --tracking-card-number: 0.08em;
+  --tracking-card-name: 0.06em;
+  --shadow-card: var(--card-shadow);
   --font-sans: 'Manrope', system-ui, sans-serif;
   --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
 }
@@ -38,6 +47,7 @@
   --gold: #b07f24;
   --success: #1e7347;
   --danger: #b3261e;
+  --card-shadow: 0 8px 24px rgb(0 0 0 / 0.18);
 }
 
 .dark {
@@ -51,6 +61,7 @@
   --gold: #d8ac57;
   --success: #5bc08c;
   --danger: #f2857d;
+  --card-shadow: 0 8px 24px rgb(0 0 0 / 0.45);
 }
 
 @layer base {

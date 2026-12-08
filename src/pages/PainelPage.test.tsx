@@ -11,6 +11,19 @@ const body = (extra: Record<string, unknown>) =>
   new Response(JSON.stringify({ proposalId: 'p-1', customerId: 'c-1', createdAt: '2026-01-01T00:00:00Z', ...extra }), { status: 200 })
 const approved = (maxCards = 2, limitPerCard = 5000, extra = {}) => body({ status: 'Approved', maxCards, limitPerCard, ...extra })
 const denied = () => body({ status: 'Denied', maxCards: 0, limitPerCard: 0 })
+const cardsOk = () =>
+  new Response(
+    JSON.stringify({
+      customerId: 'c-1',
+      maxCards: 2,
+      limitPerCard: 5000,
+      cards: [
+        { maskedNumber: '**** **** **** 4821', expiry: '12/31', limit: 5000, status: 'Active' },
+        { maskedNumber: '**** **** **** 1234', expiry: '12/31', limit: 5000, status: 'Active' },
+      ],
+    }),
+    { status: 200 },
+  )
 const notFound = () => new Response(null, { status: 404 })
 // Intl pt-BR puts a non-breaking space after R$.
 const text = (el: HTMLElement) => el.textContent?.replace(/\u00a0/g, ' ')
@@ -18,6 +31,7 @@ const text = (el: HTMLElement) => el.textContent?.replace(/\u00a0/g, ' ')
 describe('PainelPage', () => {
   let proposals: Array<() => Response>
   let fallback: () => Response
+  let cards: Array<() => Response>
   let fetchMock: ReturnType<typeof vi.fn>
   let token: string
 
@@ -26,10 +40,12 @@ describe('PainelPage', () => {
     resetSessionForTests()
     token = makeToken({ sub: 'c-1', name: 'Ana Souza' })
     proposals = []
+    cards = []
     fallback = notFound
     fetchMock = vi.fn(async (url: string) => {
       if (url === '/api/v1/auth/refresh') return new Response(JSON.stringify({ accessToken: token, tokenType: 'Bearer', expiresIn: 900 }), { status: 200 })
       if (url.startsWith('/api/v1/propostas/')) return (proposals.shift() ?? fallback)()
+      if (url.startsWith('/api/v1/cartoes/')) return (cards.shift() ?? notFound)()
       throw new Error(`unexpected fetch ${url}`)
     })
     vi.stubGlobal('fetch', fetchMock)
@@ -40,6 +56,7 @@ describe('PainelPage', () => {
   })
 
   const proposalCalls = () => fetchMock.mock.calls.filter((c) => String(c[0]).startsWith('/api/v1/propostas/'))
+  const cardCalls = () => fetchMock.mock.calls.filter((c) => String(c[0]).startsWith('/api/v1/cartoes/'))
   const advance = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
 
   async function setup() {
@@ -177,5 +194,82 @@ describe('PainelPage', () => {
     expect(screen.getByText('Crédito aprovado')).toBeInTheDocument()
     expect(document.body).not.toHaveTextContent('734')
     expect(document.body).not.toHaveTextContent(/score/i)
+  })
+
+  it('PainelPage_approvedCardsNotIssued_showsIssuingPlaceholder', async () => {
+    // Arrange
+    proposals = [() => approved()]
+
+    // Act
+    await setup()
+    await advance(0)
+
+    // Assert
+    expect(screen.getByText('Seus cartões estão sendo emitidos.')).toBeInTheDocument()
+    expect(screen.queryByRole('list', { name: 'Seus cartões' })).not.toBeInTheDocument()
+    expect(screen.getByRole('status')).not.toHaveTextContent('Seus cartões')
+  })
+
+  it('PainelPage_approvedThenCards200_showsOneCardPerCardWithHolderName', async () => {
+    // Arrange
+    proposals = [() => approved()]
+    cards = [notFound, cardsOk]
+    await setup()
+    await advance(0)
+
+    // Act
+    await advance(1000)
+
+    // Assert
+    const list = screen.getByRole('list', { name: 'Seus cartões' })
+    expect(within(list).getByRole('article', { name: 'Cartão de crédito final 4821' })).toHaveTextContent('Ana Souza')
+    expect(within(list).getByRole('article', { name: 'Cartão de crédito final 1234' })).toHaveTextContent('Ana Souza')
+    expect(within(list).getAllByRole('article')).toHaveLength(2)
+    expect(screen.queryByText('Seus cartões estão sendo emitidos.')).not.toBeInTheDocument()
+    expect(screen.getByRole('status')).not.toContainElement(list)
+  })
+
+  it('PainelPage_denied_doesNotRequestCards', async () => {
+    // Arrange
+    proposals = [denied]
+
+    // Act
+    await setup()
+    await advance(0)
+    await advance(60_000)
+
+    // Assert
+    expect(cardCalls()).toHaveLength(0)
+  })
+
+  it('PainelPage_analysis_doesNotRequestCards', async () => {
+    // Arrange // Act
+    await setup()
+    await advance(0)
+    await advance(3000)
+
+    // Assert
+    expect(screen.getByText('Em análise')).toBeInTheDocument()
+    expect(cardCalls()).toHaveLength(0)
+  })
+
+  it('PainelPage_cardsTimeout_showsMessageAndRetryThatFetchesCardsAgain', async () => {
+    // Arrange
+    proposals = [() => approved()]
+    const user = await setup()
+    await advance(0)
+    await advance(10 * 60_000)
+    expect(screen.getByText('Seus cartões estão demorando mais que o normal.')).toBeInTheDocument()
+    expect(cardCalls()).toHaveLength(10)
+    cards = [cardsOk]
+
+    // Act
+    await user.click(screen.getByRole('button', { name: 'Tentar de novo' }))
+    await advance(0)
+
+    // Assert
+    expect(cardCalls()).toHaveLength(11)
+    expect(proposalCalls()).toHaveLength(1)
+    expect(screen.getAllByRole('article')).toHaveLength(2)
   })
 })

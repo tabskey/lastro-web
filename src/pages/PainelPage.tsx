@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react'
 import { useAuth } from '../auth/AuthProvider'
+import CreditCard from '../components/CreditCard'
+import { useCards } from '../features/painel/useCards'
 import { useProposal } from '../features/painel/useProposal'
 
 const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })
@@ -47,14 +49,14 @@ function Steps() {
   )
 }
 
-function CardPlaceholder() {
+function CardPlaceholder({ text = 'Se aprovado, seu cartão aparece aqui' }: { text?: string }) {
   return (
     <div className="flex aspect-card flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed border-ink-muted p-6 text-center text-ink-muted">
       <svg aria-hidden="true" viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
         <rect x="2" y="5" width="20" height="14" rx="2" />
         <path d="M2 10h20" />
       </svg>
-      <p className="text-label font-medium">Se aprovado, seu cartão aparece aqui</p>
+      <p className="text-label font-medium">{text}</p>
     </div>
   )
 }
@@ -114,9 +116,34 @@ function Status({ state, retry }: { state: ReturnType<typeof useProposal>['state
   )
 }
 
+function Cards({ cards, holder }: { cards: ReturnType<typeof useCards>; holder: string }) {
+  const { state, retry } = cards
+  if (state.kind === 'ready')
+    return (
+      <ul aria-label="Seus cartões" className="flex flex-col gap-4">
+        {state.value.cards.map((c, i) => (
+          <li key={i}>
+            <CreditCard holder={holder} last4={c.last4} expiry={c.expiry} limit={c.limit} />
+          </li>
+        ))}
+      </ul>
+    )
+  if (state.kind === 'timeout')
+    return (
+      <div className="flex flex-col gap-3">
+        <p className="text-body">Seus cartões estão demorando mais que o normal.</p>
+        <button type="button" onClick={retry} className="h-11 w-fit rounded-md bg-brand px-4 text-body font-semibold text-on-brand">
+          Tentar de novo
+        </button>
+      </div>
+    )
+  return <CardPlaceholder text="Seus cartões estão sendo emitidos." />
+}
+
 export default function PainelPage() {
   const { status, customer } = useAuth()
   const { state, retry } = useProposal(customer?.id ?? null)
+  const cards = useCards(customer?.id ?? null, state.kind === 'approved')
   const first = customer?.name.trim().split(/\s+/)[0]
   // Nothing renders until the session settles, so the name and the proposal appear together.
   if (status === 'loading') return null
@@ -124,6 +151,7 @@ export default function PainelPage() {
     <>
       <h1 className="text-2xl leading-8 font-bold">{first ? `Olá, ${first}` : 'Olá'}</h1>
       <Status state={state} retry={retry} />
+      {state.kind === 'approved' && customer && <Cards cards={cards} holder={customer.name} />}
     </>
   )
 }
