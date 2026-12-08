@@ -79,7 +79,7 @@ function ApprovedNews({ onClose }: { onClose: () => void }) {
   )
 }
 
-function Status({ state, retry }: { state: ReturnType<typeof useProposal>['state']; retry: () => void }) {
+function Status({ state, retry, newsOpen }: { state: ReturnType<typeof useProposal>['state']; retry: () => void; newsOpen: boolean }) {
   // Only the short summary is a live region; the details below it are not announced on every change.
   let summary: ReactNode = null
   let details: ReactNode = null
@@ -126,7 +126,10 @@ function Status({ state, retry }: { state: ReturnType<typeof useProposal>['state
   return (
     <>
       <div className="flex flex-col gap-5 rounded-md border border-line bg-surface-raised p-6">
-        <div role="status">{summary}</div>
+        {/* The approval news above already says it visually; keep the badge for screen readers only. */}
+        <div role="status" className={state.kind === 'approved' && newsOpen ? 'sr-only' : undefined}>
+          {summary}
+        </div>
         {details}
       </div>
       {state.kind === 'analysis' && <CardPlaceholder />}
@@ -170,7 +173,7 @@ export default function PainelPage() {
     <>
       <h1 className="text-2xl leading-8 font-bold">{first ? `Olá, ${first}` : 'Olá'}</h1>
       {state.kind === 'approved' && newsOpen && <ApprovedNews onClose={() => setNewsOpen(false)} />}
-      <Status state={state} retry={retry} />
+      <Status state={state} retry={retry} newsOpen={newsOpen} />
       {state.kind === 'approved' && customer && <Cards cards={cards} holder={customer.name} />}
     </>
   )

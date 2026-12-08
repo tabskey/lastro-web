@@ -165,7 +165,7 @@ describe('PainelPage', () => {
     expect(screen.queryByText('Seu crédito foi aprovado')).not.toBeInTheDocument()
   })
 
-  it('PainelPage_approved_showsApprovalNews', async () => {
+  it('PainelPage_approved_showsApprovalNewsAndHidesBadgeVisually', async () => {
     // Arrange
     proposals = [() => approved()]
 
@@ -175,9 +175,10 @@ describe('PainelPage', () => {
 
     // Assert
     expect(screen.getByRole('region', { name: 'Aviso' })).toHaveTextContent('Seu crédito foi aprovado')
+    expect(screen.getByText('Crédito aprovado').closest('[role="status"]')).toHaveClass('sr-only')
   })
 
-  it('PainelPage_closeApprovalNews_hidesNewsAndKeepsStatus', async () => {
+  it('PainelPage_closeApprovalNews_hidesNewsAndShowsBadge', async () => {
     // Arrange
     proposals = [() => approved()]
     await setup()
@@ -188,7 +189,7 @@ describe('PainelPage', () => {
 
     // Assert
     expect(screen.queryByText('Seu crédito foi aprovado')).not.toBeInTheDocument()
-    expect(screen.getByText('Crédito aprovado')).toBeInTheDocument()
+    expect(screen.getByText('Crédito aprovado').closest('[role="status"]')).not.toHaveClass('sr-only')
   })
 
   it('PainelPage_timeout_showsMessageAndRetryButtonThatFetchesAgain', async () => {
