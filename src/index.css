@@ -1,0 +1,76 @@
+@import 'tailwindcss';
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --color-*: initial;
+  --color-surface: var(--surface);
+  --color-surface-raised: var(--surface-raised);
+  --color-line: var(--line);
+  --color-ink: var(--ink);
+  --color-ink-muted: var(--ink-muted);
+  --color-brand: var(--brand);
+  --color-on-brand: var(--on-brand);
+  --color-gold: var(--gold);
+  --color-success: var(--success);
+  --color-danger: var(--danger);
+  --aspect-card: 1.586;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+  --text-logo: 22px;
+  --text-body: 15px;
+  --text-label: 13px;
+  --text-card-brand: 15px;
+  --text-card-number: 18px;
+  --text-card-number--line-height: 24px;
+  --text-card-limit: 18px;
+  --text-card-limit--line-height: 26px;
+  --text-hero: 32px;
+  --text-hero--line-height: 38px;
+  --tracking-brand: -0.03em;
+  --tracking-card-brand: -0.02em;
+  --tracking-card-number: 0.08em;
+  --tracking-card-name: 0.06em;
+  --shadow-card: var(--card-shadow);
+  --font-sans: 'Manrope', system-ui, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+}
+
+:root {
+  --surface: #f6f4ef;
+  --surface-raised: #ffffff;
+  --line: #ddd8cd;
+  --ink: #16201f;
+  --ink-muted: #56625f;
+  --brand: #0e4a47;
+  --on-brand: #ffffff;
+  --gold: #b07f24;
+  --success: #1e7347;
+  --danger: #b3261e;
+  --card-shadow: 0 8px 24px rgb(0 0 0 / 0.18);
+}
+
+.dark {
+  --surface: #0d1413;
+  --surface-raised: #16201e;
+  --line: #2b3734;
+  --ink: #edf1ef;
+  --ink-muted: #a2adaa;
+  --brand: #5db0a6;
+  --on-brand: #0d1413;
+  --gold: #d8ac57;
+  --success: #5bc08c;
+  --danger: #f2857d;
+  --card-shadow: 0 8px 24px rgb(0 0 0 / 0.45);
+}
+
+@layer base {
+  body {
+    @apply bg-surface font-sans text-ink antialiased;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--brand);
+    outline-offset: 2px;
+  }
+}

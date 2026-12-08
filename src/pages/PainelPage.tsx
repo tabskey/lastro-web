@@ -1,0 +1,157 @@
+import type { ReactNode } from 'react'
+import { useAuth } from '../auth/AuthProvider'
+import CreditCard from '../components/CreditCard'
+import { useCards } from '../features/painel/useCards'
+import { useProposal } from '../features/painel/useProposal'
+
+const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })
+
+const icon = (path: string) => (
+  <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d={path} />
+  </svg>
+)
+const CHECK = 'M5 12.5l4.5 4.5L19 7.5'
+const CROSS = 'M6 6l12 12M18 6L6 18'
+const CLOCK = 'M12 7v5l3 2M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z'
+
+function Badge({ tone, label, path }: { tone: 'gold' | 'success' | 'danger'; label: string; path: string }) {
+  const style = {
+    gold: 'border-gold text-ink [&_svg]:text-gold',
+    success: 'border-success text-success',
+    danger: 'border-danger text-danger',
+  }[tone]
+  return (
+    <span className={`inline-flex h-7 w-fit items-center gap-1.5 rounded-sm border px-2.5 text-label font-semibold ${style}`}>
+      {icon(path)}
+      {label}
+    </span>
+  )
+}
+
+const STEPS = ['Cadastro recebido', 'Análise de crédito', 'Emissão do cartão']
+
+function Steps() {
+  return (
+    <ol className="flex flex-col gap-4">
+      {STEPS.map((label, i) => (
+        <li key={label} aria-current={i === 1 ? 'step' : undefined} className={`flex items-center gap-3 text-body ${i === 1 ? 'font-semibold' : i === 2 ? 'text-ink-muted' : ''}`}>
+          <span
+            aria-hidden="true"
+            className={`flex h-7 w-7 items-center justify-center rounded-full ${i === 0 ? 'bg-success text-on-brand' : i === 1 ? 'border-2 border-gold' : 'border-2 border-ink-muted'}`}
+          >
+            {i === 0 ? icon(CHECK) : i === 1 ? <span className="h-2.5 w-2.5 rounded-full bg-gold" /> : null}
+          </span>
+          {label}
+        </li>
+      ))}
+    </ol>
+  )
+}
+
+function CardPlaceholder({ text = 'Se aprovado, seu cartão aparece aqui' }: { text?: string }) {
+  return (
+    <div className="flex aspect-card flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed border-ink-muted p-6 text-center text-ink-muted">
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+        <rect x="2" y="5" width="20" height="14" rx="2" />
+        <path d="M2 10h20" />
+      </svg>
+      <p className="text-label font-medium">{text}</p>
+    </div>
+  )
+}
+
+function Status({ state, retry }: { state: ReturnType<typeof useProposal>['state']; retry: () => void }) {
+  // Only the short summary is a live region; the details below it are not announced on every change.
+  let summary: ReactNode = null
+  let details: ReactNode = null
+  switch (state.kind) {
+    case 'loading':
+      summary = <p className="text-body">Carregando…</p>
+      break
+    case 'analysis':
+      summary = <Badge tone="gold" label="Em análise" path={CLOCK} />
+      details = (
+        <>
+          <div className="flex flex-col gap-1">
+            <h2 className="text-lg leading-6.5 font-semibold">Estamos analisando seu pedido</h2>
+            <p className="text-body text-ink-muted">Isso leva alguns segundos. Você pode ficar nesta tela, ela se atualiza sozinha.</p>
+          </div>
+          <Steps />
+        </>
+      )
+      break
+    case 'approved':
+      summary = <Badge tone="success" label="Crédito aprovado" path={CHECK} />
+      details = (
+        <p className="text-body text-ink-muted">
+          {state.maxCards === 1 ? 'Você tem 1 cartão com' : `Você pode ter até ${state.maxCards} cartões, cada um com`} limite de {brl.format(state.limitPerCard)}.
+        </p>
+      )
+      break
+    case 'denied':
+      summary = <Badge tone="danger" label="Crédito não aprovado" path={CROSS} />
+      details = <p className="text-body text-ink-muted">Não conseguimos aprovar seu crédito agora.</p>
+      break
+    case 'timeout':
+      summary = <p className="text-body">Está demorando mais que o normal.</p>
+      details = (
+        <button type="button" onClick={retry} className="h-11 w-fit rounded-md bg-brand px-4 text-body font-semibold text-on-brand">
+          Tentar de novo
+        </button>
+      )
+      break
+    case 'error':
+      summary = <p className="text-body">Não foi possível carregar sua proposta agora.</p>
+      break
+  }
+  return (
+    <>
+      <div className="flex flex-col gap-5 rounded-md border border-line bg-surface-raised p-6">
+        <div role="status">{summary}</div>
+        {details}
+      </div>
+      {state.kind === 'analysis' && <CardPlaceholder />}
+    </>
+  )
+}
+
+function Cards({ cards, holder }: { cards: ReturnType<typeof useCards>; holder: string }) {
+  const { state, retry } = cards
+  if (state.kind === 'ready')
+    return (
+      <ul aria-label="Seus cartões" className="flex flex-col gap-4">
+        {state.value.cards.map((c, i) => (
+          <li key={i}>
+            <CreditCard holder={holder} last4={c.last4} expiry={c.expiry} limit={c.limit} />
+          </li>
+        ))}
+      </ul>
+    )
+  if (state.kind === 'timeout')
+    return (
+      <div className="flex flex-col gap-3">
+        <p className="text-body">Seus cartões estão demorando mais que o normal.</p>
+        <button type="button" onClick={retry} className="h-11 w-fit rounded-md bg-brand px-4 text-body font-semibold text-on-brand">
+          Tentar de novo
+        </button>
+      </div>
+    )
+  return <CardPlaceholder text="Seus cartões estão sendo emitidos." />
+}
+
+export default function PainelPage() {
+  const { status, customer } = useAuth()
+  const { state, retry } = useProposal(customer?.id ?? null)
+  const cards = useCards(customer?.id ?? null, state.kind === 'approved')
+  const first = customer?.name.trim().split(/\s+/)[0]
+  // Nothing renders until the session settles, so the name and the proposal appear together.
+  if (status === 'loading') return null
+  return (
+    <>
+      <h1 className="text-2xl leading-8 font-bold">{first ? `Olá, ${first}` : 'Olá'}</h1>
+      <Status state={state} retry={retry} />
+      {state.kind === 'approved' && customer && <Cards cards={cards} holder={customer.name} />}
+    </>
+  )
+}
