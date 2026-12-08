@@ -1,13 +1,71 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import App from './App'
 
 describe('App', () => {
-  it('App_Render_ShowsProductNameAsHeading', () => {
+  beforeEach(() => {
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn(() => ({
+        matches: false,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      })),
+    )
+  })
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    localStorage.clear()
+    document.documentElement.classList.remove('dark')
+  })
+
+  it('App_Render_HeaderShowsProductNameAndThemeToggle', () => {
     // Arrange
     // Act
     render(<App />)
 
     // Assert
-    expect(screen.getByRole('heading', { level: 1, name: 'Lastro' })).toBeInTheDocument()
+    const header = screen.getByRole('banner')
+    expect(within(header).getByText('Lastro')).toBeInTheDocument()
+    expect(
+      within(header).getByRole('button', {
+        name: /^Usar tema (escuro|claro)$/,
+      }),
+    ).toBeInTheDocument()
+  })
+
+  it('App_Render_HasLevelOneHeadingLastro', () => {
+    // Arrange
+    // Act
+    render(<App />)
+
+    // Assert
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Lastro' }),
+    ).toBeInTheDocument()
+  })
+
+  it('App_ToggleClick_FlipsNameAndAppliesDarkClassWithoutAriaPressed', async () => {
+    // Arrange
+    render(<App />)
+
+    // Act
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Usar tema escuro' }),
+    )
+
+    // Assert
+    const button = screen.getByRole('button', { name: 'Usar tema claro' })
+    expect(button).not.toHaveAttribute('aria-pressed')
+    expect(document.documentElement.classList.contains('dark')).toBe(true)
+  })
+
+  it('App_Render_HasMainLandmark', () => {
+    // Arrange
+    // Act
+    render(<App />)
+
+    // Assert
+    expect(screen.getByRole('main')).toBeInTheDocument()
   })
 })
