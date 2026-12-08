@@ -41,6 +41,10 @@ As variáveis são lidas só pelo servidor de desenvolvimento (via `.env.local` 
 | `npm run test`       | Vitest (uma execução)              |
 | `npm run test:watch` | Vitest em modo watch               |
 
+## Cliente HTTP
+
+`apiFetch` (`src/api/http.ts`) envia o token só em memória; num 401 tenta `/auth/refresh` uma única vez (single-flight: chamadas concorrentes compartilham a mesma requisição, porque o servidor rotaciona o refresh token) e, se falhar, avisa que a sessão expirou.
+
 ## CI e cobertura
 
 O GitHub Actions (`.github/workflows/ci.yml`) roda lint, type check, testes com cobertura e build. O Vitest falha se linhas, funções, branches ou statements ficarem abaixo de **80%** (`npm run test -- --coverage`; relatório em `coverage/`). `src/main.tsx` e arquivos de configuração ficam fora da medição.
