@@ -1,6 +1,6 @@
 import { useState, type ChangeEvent, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { login } from '../api/auth'
+import { useAuth } from '../auth/AuthProvider'
 import { registerCustomer } from '../features/register/api'
 import { maskCpf, maskDate } from '../features/register/format'
 import {
@@ -68,6 +68,7 @@ function Field({ id, label, error, hint, mono, ...input }: FieldProps) {
 
 export default function RegisterPage({ now = () => new Date() }: { now?: () => Date }) {
   const navigate = useNavigate()
+  const { login } = useAuth()
   const [form, setForm] = useState<RegisterForm>(EMPTY)
   const [errors, setErrors] = useState<RegisterErrors>({})
   const [formError, setFormError] = useState<string | null>(null)
@@ -155,7 +156,7 @@ export default function RegisterPage({ now = () => new Date() }: { now?: () => D
       </form>
       <p className="text-center text-label leading-4.5 text-ink-muted">
         Já tem conta?{' '}
-        <Link to="/entrar" className="font-semibold text-brand">
+        <Link to="/entrar" className="inline-flex min-h-11 items-center font-semibold text-brand">
           Entrar
         </Link>
       </p>

@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetSessionForTests } from '../api/session'
+import { AuthProvider } from '../auth/AuthProvider'
 import RegisterPage from './RegisterPage'
 
 const PASSWORD = ' senha-bem-longa' // leading space must reach the server untouched
@@ -14,6 +15,7 @@ describe('RegisterPage', () => {
   let fetchMock: ReturnType<typeof vi.fn>
 
   const registerCalls = () => fetchMock.mock.calls.filter((c) => c[0] === '/api/v1/clientes')
+  const loginCalls = () => fetchMock.mock.calls.filter((c) => c[0] === '/api/v1/auth/login')
 
   beforeEach(() => {
     resetSessionForTests()
@@ -22,6 +24,7 @@ describe('RegisterPage', () => {
       login: () => new Response(JSON.stringify({ accessToken: 't', tokenType: 'Bearer', expiresIn: 900 }), { status: 200 }),
     }
     fetchMock = vi.fn(async (url: string, init: RequestInit = {}) => {
+      if (url === '/api/v1/auth/refresh') return new Response(null, { status: 401 })
       if (url === '/api/v1/clientes' && init.method === 'POST') return routes.register!(init)
       if (url === '/api/v1/auth/login' && init.method === 'POST') return routes.login!(init)
       throw new Error(`unexpected fetch ${init.method} ${url}`)
@@ -37,11 +40,13 @@ describe('RegisterPage', () => {
     const user = userEvent.setup()
     render(
       <MemoryRouter initialEntries={['/cadastro']}>
-        <Routes>
-          <Route path="/cadastro" element={<RegisterPage now={now} />} />
-          <Route path="/painel" element={<p>PAINEL-MARKER</p>} />
-          <Route path="/entrar" element={<p>ENTRAR-MARKER</p>} />
-        </Routes>
+        <AuthProvider>
+          <Routes>
+            <Route path="/cadastro" element={<RegisterPage now={now} />} />
+            <Route path="/painel" element={<p>PAINEL-MARKER</p>} />
+            <Route path="/entrar" element={<p>ENTRAR-MARKER</p>} />
+          </Routes>
+        </AuthProvider>
       </MemoryRouter>,
     )
     return user
@@ -86,7 +91,8 @@ describe('RegisterPage', () => {
     expect(screen.getByText('Data inválida.')).toBeInTheDocument()
     expect(screen.getByText('Informe uma renda válida.')).toBeInTheDocument()
     expect(screen.getByText('Senha deve ter no mínimo 15 caracteres.')).toBeInTheDocument()
-    expect(fetchMock).not.toHaveBeenCalled()
+    expect(registerCalls()).toHaveLength(0)
+    expect(loginCalls()).toHaveLength(0)
     await waitFor(() => expect(screen.getByLabelText('Nome completo')).toHaveFocus())
   })
 
@@ -107,7 +113,8 @@ describe('RegisterPage', () => {
     expect(message.id).not.toBe('')
     expect(cpf.getAttribute('aria-describedby')).toContain(message.id)
     expect(screen.getByLabelText('Nome completo')).not.toHaveAttribute('aria-invalid', 'true')
-    expect(fetchMock).not.toHaveBeenCalled()
+    expect(registerCalls()).toHaveLength(0)
+    expect(loginCalls()).toHaveLength(0)
     await waitFor(() => expect(cpf).toHaveFocus())
   })
 
@@ -123,7 +130,8 @@ describe('RegisterPage', () => {
 
     // Assert
     expect(screen.getByText('É necessário ter 18 anos ou mais.')).toBeInTheDocument()
-    expect(fetchMock).not.toHaveBeenCalled()
+    expect(registerCalls()).toHaveLength(0)
+    expect(loginCalls()).toHaveLength(0)
   })
 
   it('RegisterPage_validSubmit_sendsExactPayload', async () => {
