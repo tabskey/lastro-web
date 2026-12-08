@@ -33,3 +33,25 @@ export function refreshSession(): Promise<boolean> {
   setInflightRefresh(promise)
   return promise
 }
+
+export type LoginResult = 'ok' | 'invalid' | 'rate-limited' | 'error'
+
+export async function login(email: string, password: string): Promise<LoginResult> {
+  try {
+    const response = await fetch('/api/v1/auth/login', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password }),
+    })
+    if (response.status === 401) return 'invalid'
+    if (response.status === 429) return 'rate-limited'
+    if (!response.ok) return 'error'
+    const { accessToken } = (await response.json()) as { accessToken?: unknown }
+    if (typeof accessToken !== 'string') return 'error'
+    setAccessToken(accessToken)
+    return 'ok'
+  } catch {
+    return 'error'
+  }
+}

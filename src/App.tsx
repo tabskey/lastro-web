@@ -1,4 +1,6 @@
+import { Link, Navigate, Route, Routes } from 'react-router'
 import { ThemeToggle } from './components/ThemeToggle'
+import RegisterPage from './pages/RegisterPage'
 
 export default function App() {
   return (
@@ -8,12 +10,23 @@ export default function App() {
         <ThemeToggle />
       </header>
       <main className="flex flex-col gap-6">
-        <h1 className="text-2xl leading-8 font-bold">
-          Crédito com chão firme.
-        </h1>
-        <p className="text-ink-muted">
-          Entre para ver sua proposta e seus cartões.
-        </p>
+        <Routes>
+          <Route path="/" element={<Navigate to="/cadastro" replace />} />
+          <Route path="/cadastro" element={<RegisterPage />} />
+          {/* Placeholder: T-505 replaces it with the real login screen. */}
+          <Route
+            path="/entrar"
+            element={
+              <div className="flex flex-col gap-6">
+                <h1 className="text-2xl leading-8 font-bold">Entre na sua conta</h1>
+                <Link to="/cadastro" className="font-semibold text-brand">
+                  Criar conta
+                </Link>
+              </div>
+            }
+          />
+          <Route path="/painel" element={<h1 className="text-2xl leading-8 font-bold">Seu painel</h1>} />
+        </Routes>
       </main>
     </div>
   )

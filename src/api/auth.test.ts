@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { refreshSession } from './auth'
+import { login, refreshSession } from './auth'
 import { getAccessToken, resetSessionForTests, setAccessToken } from './session'
 
 const ok = (accessToken: string) =>
@@ -233,5 +233,74 @@ describe('refreshSession', () => {
     // Assert
     expect(result).toBe(false)
     expect(getAccessToken()).toBeNull()
+  })
+})
+
+describe('login', () => {
+  let fetchMock: ReturnType<typeof vi.fn>
+
+  beforeEach(() => {
+    resetSessionForTests()
+    fetchMock = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+  })
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('login_status200_storesTokenAndReturnsOk', async () => {
+    // Arrange
+    fetchMock.mockResolvedValue(ok('login-token'))
+
+    // Act
+    const result = await login('a@b.com', 'senha-bem-longa')
+
+    // Assert
+    expect(result).toBe('ok')
+    expect(getAccessToken()).toBe('login-token')
+  })
+
+  it('login_call_sendsJsonPostWithSameOriginCredentials', async () => {
+    // Arrange
+    fetchMock.mockResolvedValue(ok('t'))
+
+    // Act
+    await login('a@b.com', ' senha-bem-longa')
+
+    // Assert
+    const [url, init] = fetchMock.mock.calls[0]
+    expect(url).toBe('/api/v1/auth/login')
+    expect(init.method).toBe('POST')
+    expect(init.credentials).toBe('same-origin')
+    expect(new Headers(init.headers).get('Content-Type')).toBe('application/json')
+    expect(JSON.parse(init.body)).toEqual({ email: 'a@b.com', password: ' senha-bem-longa' })
+  })
+
+  it.each([
+    [401, 'invalid'],
+    [429, 'rate-limited'],
+    [500, 'error'],
+    [400, 'error'],
+  ])('login_status%i_returns%s', async (code, expected) => {
+    // Arrange
+    fetchMock.mockResolvedValue(new Response(null, { status: code }))
+
+    // Act
+    const result = await login('a@b.com', 'x')
+
+    // Assert
+    expect(result).toBe(expected)
+    expect(getAccessToken()).toBeNull()
+  })
+
+  it('login_networkError_returnsError', async () => {
+    // Arrange
+    fetchMock.mockRejectedValue(new TypeError('Failed to fetch'))
+
+    // Act
+    const result = await login('a@b.com', 'x')
+
+    // Assert
+    expect(result).toBe('error')
   })
 })

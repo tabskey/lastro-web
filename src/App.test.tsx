@@ -1,6 +1,15 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router'
 import App from './App'
+
+// App owns <Routes> but not the router: main.tsx supplies BrowserRouter, tests supply MemoryRouter.
+const renderApp = (path = '/') =>
+  render(
+    <MemoryRouter initialEntries={[path]}>
+      <App />
+    </MemoryRouter>,
+  )
 
 describe('App', () => {
   beforeEach(() => {
@@ -22,7 +31,7 @@ describe('App', () => {
   it('App_Render_HeaderShowsProductNameAndThemeToggle', () => {
     // Arrange
     // Act
-    render(<App />)
+    renderApp()
 
     // Assert
     const header = screen.getByRole('banner')
@@ -34,20 +43,37 @@ describe('App', () => {
     ).toBeInTheDocument()
   })
 
-  it('App_Render_HasLevelOneHeadingScreenTitle', () => {
+  it('App_RootPath_RedirectsToRegisterPage', () => {
     // Arrange
     // Act
-    render(<App />)
+    renderApp('/')
 
     // Assert
-    expect(
-      screen.getByRole('heading', { level: 1, name: 'Crédito com chão firme.' }),
-    ).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'Abra sua conta' })).toBeInTheDocument()
+  })
+
+  it('App_PainelPath_ShowsPlaceholderHeading', () => {
+    // Arrange
+    // Act
+    renderApp('/painel')
+
+    // Assert
+    expect(screen.getByRole('heading', { level: 1, name: 'Seu painel' })).toBeInTheDocument()
+  })
+
+  it('App_EntrarPath_ShowsLoginPlaceholderHeading', () => {
+    // Arrange
+    // Act
+    renderApp('/entrar')
+
+    // Assert
+    expect(screen.getByRole('heading', { level: 1, name: 'Entre na sua conta' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Criar conta' })).toHaveAttribute('href', '/cadastro')
   })
 
   it('App_ToggleClick_FlipsNameAndAppliesDarkClassWithoutAriaPressed', async () => {
     // Arrange
-    render(<App />)
+    renderApp()
 
     // Act
     await userEvent.click(
@@ -63,7 +89,7 @@ describe('App', () => {
   it('App_Render_HasMainLandmark', () => {
     // Arrange
     // Act
-    render(<App />)
+    renderApp()
 
     // Assert
     expect(screen.getByRole('main')).toBeInTheDocument()
