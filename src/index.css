@@ -13,6 +13,7 @@
   --color-gold: var(--gold);
   --color-success: var(--success);
   --color-danger: var(--danger);
+  --aspect-card: 1.586;
   --radius-sm: 6px;
   --radius-md: 10px;
   --radius-lg: 16px;

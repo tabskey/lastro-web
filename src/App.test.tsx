@@ -34,6 +34,7 @@ describe('App', () => {
     fetchMock = vi.fn(async (url: string) => {
       if (url === '/api/v1/auth/refresh') return refresh()
       if (url === '/api/v1/auth/logout') return new Response(null, { status: 204 })
+      if (url.startsWith('/api/v1/propostas/')) return new Response(null, { status: 404 })
       throw new Error(`unexpected fetch ${url}`)
     })
     vi.stubGlobal('fetch', fetchMock)
@@ -68,7 +69,7 @@ describe('App', () => {
 
     // Assert
     expect(await loginHeading()).toBeInTheDocument()
-    expect(screen.queryByRole('heading', { name: 'Seu painel' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Olá, Maria' })).not.toBeInTheDocument()
   })
 
   it('App_entrarPath_hasNoHeaderBanner', async () => {
@@ -100,7 +101,7 @@ describe('App', () => {
     renderApp('/')
 
     // Assert
-    expect(await screen.findByRole('heading', { level: 1, name: 'Seu painel' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Olá, Maria' })).toBeInTheDocument()
   })
 
   it.each(['/entrar', '/cadastro'])('App_authenticated%s_redirectsToPainel', async (path) => {
@@ -111,7 +112,7 @@ describe('App', () => {
     renderApp(path)
 
     // Assert
-    expect(await screen.findByRole('heading', { level: 1, name: 'Seu painel' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Olá, Maria' })).toBeInTheDocument()
   })
 
   it('App_authenticatedPainel_headerShowsSairThatLogsOutAndGoesToLogin', async () => {
@@ -138,7 +139,7 @@ describe('App', () => {
 
     // Assert
     expect(screen.getByRole('status')).toHaveTextContent('Carregando…')
-    expect(screen.queryByRole('heading', { name: 'Seu painel' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Olá, Maria' })).not.toBeInTheDocument()
   })
 
   it.each(['/entrar', '/cadastro'])('App_refreshPending%s_showsCarregandoUntilRefreshResolves', async (path) => {

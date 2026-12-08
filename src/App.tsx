@@ -3,6 +3,7 @@ import { Navigate, Outlet, Route, Routes } from 'react-router'
 import { useAuth } from './auth/AuthProvider'
 import { ThemeToggle } from './components/ThemeToggle'
 import LoginPage from './pages/LoginPage'
+import PainelPage from './pages/PainelPage'
 import RegisterPage from './pages/RegisterPage'
 
 const Loading = () => (
@@ -80,8 +81,7 @@ export default function App() {
           path="/painel"
           element={
             <Guard need="authenticated">
-              {/* Placeholder: T-506 replaces it. */}
-              <h1 className="text-2xl leading-8 font-bold">Seu painel</h1>
+              <PainelPage />
             </Guard>
           }
         />
