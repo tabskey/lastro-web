@@ -162,6 +162,33 @@ describe('PainelPage', () => {
     // Assert
     expect(screen.getByText('Crédito não aprovado')).toBeInTheDocument()
     expect(screen.getByText('Não conseguimos aprovar seu crédito agora.')).toBeInTheDocument()
+    expect(screen.queryByText('Seu crédito foi aprovado')).not.toBeInTheDocument()
+  })
+
+  it('PainelPage_approved_showsApprovalNews', async () => {
+    // Arrange
+    proposals = [() => approved()]
+
+    // Act
+    await setup()
+    await advance(0)
+
+    // Assert
+    expect(screen.getByRole('region', { name: 'Aviso' })).toHaveTextContent('Seu crédito foi aprovado')
+  })
+
+  it('PainelPage_closeApprovalNews_hidesNewsAndKeepsStatus', async () => {
+    // Arrange
+    proposals = [() => approved()]
+    await setup()
+    await advance(0)
+
+    // Act
+    await userEvent.click(screen.getByRole('button', { name: 'Fechar aviso' }))
+
+    // Assert
+    expect(screen.queryByText('Seu crédito foi aprovado')).not.toBeInTheDocument()
+    expect(screen.getByText('Crédito aprovado')).toBeInTheDocument()
   })
 
   it('PainelPage_timeout_showsMessageAndRetryButtonThatFetchesAgain', async () => {
