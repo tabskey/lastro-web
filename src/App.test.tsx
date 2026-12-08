@@ -34,14 +34,14 @@ describe('App', () => {
     ).toBeInTheDocument()
   })
 
-  it('App_Render_HasLevelOneHeadingLastro', () => {
+  it('App_Render_HasLevelOneHeadingScreenTitle', () => {
     // Arrange
     // Act
     render(<App />)
 
     // Assert
     expect(
-      screen.getByRole('heading', { level: 1, name: 'Lastro' }),
+      screen.getByRole('heading', { level: 1, name: 'Crédito com chão firme.' }),
     ).toBeInTheDocument()
   })
 

@@ -9,16 +9,17 @@ export function ThemeToggle() {
       type="button"
       onClick={toggle}
       aria-label={dark ? 'Usar tema claro' : 'Usar tema escuro'}
-      className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-md border border-ink-muted text-ink hover:bg-surface"
+      className="flex h-11 w-11 items-center justify-center rounded-md border border-line bg-surface-raised text-ink"
     >
       <svg
+        data-icon={dark ? 'sun' : 'moon'}
         aria-hidden="true"
         viewBox="0 0 24 24"
         width="20"
         height="20"
         fill="none"
         stroke="currentColor"
-        strokeWidth="2"
+        strokeWidth="1.75"
         strokeLinecap="round"
         strokeLinejoin="round"
       >

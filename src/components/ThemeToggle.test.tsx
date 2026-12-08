@@ -26,6 +26,7 @@ describe('ThemeToggle', () => {
     const button = screen.getByRole('button', { name: 'Usar tema escuro' })
     expect(button).not.toHaveAttribute('aria-pressed')
     expect(button).toHaveAttribute('type', 'button')
+    expect(button.querySelector('svg')).toHaveAttribute('data-icon', 'moon')
   })
 
   it('ThemeToggle_Click_SwitchesToDarkAndFlipsName', async () => {
@@ -40,6 +41,7 @@ describe('ThemeToggle', () => {
     // Assert
     const button = screen.getByRole('button', { name: 'Usar tema claro' })
     expect(button).not.toHaveAttribute('aria-pressed')
+    expect(button.querySelector('svg')).toHaveAttribute('data-icon', 'sun')
     expect(document.documentElement.classList.contains('dark')).toBe(true)
   })
 })

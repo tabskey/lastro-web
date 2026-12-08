@@ -2,18 +2,19 @@ import { ThemeToggle } from './components/ThemeToggle'
 
 export default function App() {
   return (
-    <>
-      <header className="border-b border-line bg-surface-raised">
-        <div className="mx-auto flex max-w-3xl items-center justify-between px-4 py-3 sm:px-6">
-          <h1 className="text-xl font-bold">Lastro</h1>
-          <ThemeToggle />
-        </div>
+    <div className="mx-auto flex max-w-md flex-col gap-6 bg-surface p-6">
+      <header className="flex h-11 items-center justify-between">
+        <span className="text-logo font-bold tracking-brand">Lastro</span>
+        <ThemeToggle />
       </header>
-      <main className="mx-auto max-w-3xl px-4 py-8 sm:px-6">
+      <main className="flex flex-col gap-6">
+        <h1 className="text-2xl leading-8 font-bold">
+          Crédito com chão firme.
+        </h1>
         <p className="text-ink-muted">
-          Crédito com clareza: você acompanha cada passo do seu pedido por aqui.
+          Entre para ver sua proposta e seus cartões.
         </p>
       </main>
-    </>
+    </div>
   )
 }
