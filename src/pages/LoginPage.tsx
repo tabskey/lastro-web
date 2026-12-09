@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { useAuth } from '../auth/AuthProvider'
 
-const INPUT = 'h-11 min-w-0 flex-1 rounded-md bg-surface-raised text-body text-ink'
+const INPUT = 'h-11 min-w-0 rounded-md bg-surface-raised text-body text-ink'
 const LABEL = 'text-label leading-4.5 font-medium'
 const MESSAGES = {
   invalid: 'E-mail ou senha incorretos.',
@@ -98,7 +98,7 @@ export default function LoginPage() {
               onChange={(e) => setPassword(e.target.value)}
               aria-invalid={errors.password ? true : undefined}
               aria-describedby={errors.password ? 'password-error' : undefined}
-              className={`${INPUT} pr-13 pl-4 ${border(errors.password)}`}
+              className={`${INPUT} flex-1 pr-13 pl-4 ${border(errors.password)}`}
             />
             <button
               type="button"

@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useAuth } from '../auth/AuthProvider'
 import CreditCard from '../components/CreditCard'
 import { useCards } from '../features/painel/useCards'
@@ -61,7 +61,25 @@ function CardPlaceholder({ text = 'Se aprovado, seu cartão aparece aqui' }: { t
   )
 }
 
-function Status({ state, retry }: { state: ReturnType<typeof useProposal>['state']; retry: () => void }) {
+function ApprovedNews({ onClose }: { onClose: () => void }) {
+  return (
+    <section aria-label="Aviso" className="relative flex items-center gap-4 rounded-md border border-success bg-surface-raised py-4 pr-13 pl-4">
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="32" height="32" className="shrink-0 text-gold" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M3 21l5-12 7 7-12 5z" />
+        <path d="M14 3v2M19 5l-1.5 1.5M21 10h-2M11 6.5c1-1 1-2.5 0-3.5M17.5 13c1-1 2.5-1 3.5 0" />
+      </svg>
+      <div className="flex flex-col gap-0.5">
+        <p className="text-body font-semibold">Seu crédito foi aprovado</p>
+        <p className="text-label text-ink-muted">Confira abaixo seu limite e seus cartões.</p>
+      </div>
+      <button type="button" onClick={onClose} aria-label="Fechar aviso" className="absolute top-0 right-0 flex h-11 w-11 items-center justify-center text-ink-muted">
+        {icon(CROSS)}
+      </button>
+    </section>
+  )
+}
+
+function Status({ state, retry, newsOpen }: { state: ReturnType<typeof useProposal>['state']; retry: () => void; newsOpen: boolean }) {
   // Only the short summary is a live region; the details below it are not announced on every change.
   let summary: ReactNode = null
   let details: ReactNode = null
@@ -108,7 +126,10 @@ function Status({ state, retry }: { state: ReturnType<typeof useProposal>['state
   return (
     <>
       <div className="flex flex-col gap-5 rounded-md border border-line bg-surface-raised p-6">
-        <div role="status">{summary}</div>
+        {/* The approval news above already says it visually; keep the badge for screen readers only. */}
+        <div role="status" className={state.kind === 'approved' && newsOpen ? 'sr-only' : undefined}>
+          {summary}
+        </div>
         {details}
       </div>
       {state.kind === 'analysis' && <CardPlaceholder />}
@@ -144,13 +165,15 @@ export default function PainelPage() {
   const { status, customer } = useAuth()
   const { state, retry } = useProposal(customer?.id ?? null)
   const cards = useCards(customer?.id ?? null, state.kind === 'approved')
+  const [newsOpen, setNewsOpen] = useState(true)
   const first = customer?.name.trim().split(/\s+/)[0]
   // Nothing renders until the session settles, so the name and the proposal appear together.
   if (status === 'loading') return null
   return (
     <>
       <h1 className="text-2xl leading-8 font-bold">{first ? `Olá, ${first}` : 'Olá'}</h1>
-      <Status state={state} retry={retry} />
+      {state.kind === 'approved' && newsOpen && <ApprovedNews onClose={() => setNewsOpen(false)} />}
+      <Status state={state} retry={retry} newsOpen={newsOpen} />
       {state.kind === 'approved' && customer && <Cards cards={cards} holder={customer.name} />}
     </>
   )
