@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { useAuth } from '../auth/AuthProvider'
 import CreditCard from '../components/CreditCard'
+import { requestCard } from '../features/painel/requestCard'
 import { useCards } from '../features/painel/useCards'
 import { useProposal } from '../features/painel/useProposal'
 
@@ -49,9 +50,11 @@ function Steps() {
   )
 }
 
+const PLACEHOLDER_BOX = 'flex aspect-card flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed border-ink-muted p-6 text-center text-ink-muted'
+
 function CardPlaceholder({ text = 'Se aprovado, seu cartão aparece aqui' }: { text?: string }) {
   return (
-    <div className="flex aspect-card flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed border-ink-muted p-6 text-center text-ink-muted">
+    <div className={PLACEHOLDER_BOX}>
       <svg aria-hidden="true" viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
         <rect x="2" y="5" width="20" height="14" rx="2" />
         <path d="M2 10h20" />
@@ -137,8 +140,23 @@ function Status({ state, retry, newsOpen }: { state: ReturnType<typeof usePropos
   )
 }
 
-function Cards({ cards, holder }: { cards: ReturnType<typeof useCards>; holder: string }) {
-  const { state, retry } = cards
+function Cards({ cards, holder, customerId }: { cards: ReturnType<typeof useCards>; holder: string; customerId: string }) {
+  const { state, retry, refresh } = cards
+  const [pending, setPending] = useState(false)
+  // After a created card the slot stays busy until the refreshed value replaces this one.
+  // shortcut: 201 + failed refresh leaves the slot busy until reload; upgrade by retrying refresh or clearing staleValue on failure.
+  const [staleValue, setStaleValue] = useState<unknown>(null)
+  const [message, setMessage] = useState<string | null>(null)
+  const busy = pending || (staleValue !== null && state.kind === 'ready' && state.value === staleValue)
+  const order = async () => {
+    if (busy) return
+    setPending(true)
+    const result = await requestCard(customerId)
+    setPending(false)
+    if (result === 'ok' && state.kind === 'ready') setStaleValue(state.value)
+    setMessage(result === 'max' ? 'Você já tem o máximo de cartões.' : result === 'error' ? 'Não foi possível pedir o cartão agora. Tente de novo.' : null)
+    if (result !== 'error') refresh()
+  }
   if (state.kind === 'ready')
     return (
       <ul aria-label="Seus cartões" className="flex flex-col gap-4">
@@ -147,6 +165,29 @@ function Cards({ cards, holder }: { cards: ReturnType<typeof useCards>; holder: 
             <CreditCard holder={holder} last4={c.last4} expiry={c.expiry} limit={c.limit} />
           </li>
         ))}
+        {state.value.remainingCards > 0 && (
+          <li>
+            <button
+              type="button"
+              onClick={() => void order()}
+              aria-disabled={busy}
+              aria-busy={busy}
+              className={`${PLACEHOLDER_BOX} w-full max-w-90 aria-[disabled=false]:hover:border-ink aria-[disabled=false]:hover:text-ink aria-disabled:cursor-wait`}
+            >
+              <svg aria-hidden="true" viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M12 5v14M5 12h14" />
+              </svg>
+              <span className="text-label font-medium">{busy ? 'Pedindo cartão…' : 'Pedir outro cartão'}</span>
+            </button>
+          </li>
+        )}
+        {message && (
+          <li role="presentation">
+            <p role="alert" className="text-label text-danger">
+              {message}
+            </p>
+          </li>
+        )}
       </ul>
     )
   if (state.kind === 'timeout')
@@ -174,7 +215,7 @@ export default function PainelPage() {
       <h1 className="text-2xl leading-8 font-bold">{first ? `Olá, ${first}` : 'Olá'}</h1>
       {state.kind === 'approved' && newsOpen && <ApprovedNews onClose={() => setNewsOpen(false)} />}
       <Status state={state} retry={retry} newsOpen={newsOpen} />
-      {state.kind === 'approved' && customer && <Cards cards={cards} holder={customer.name} />}
+      {state.kind === 'approved' && customer && <Cards cards={cards} holder={customer.name} customerId={customer.id} />}
     </>
   )
 }

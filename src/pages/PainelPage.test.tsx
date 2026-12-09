@@ -16,6 +16,7 @@ const cardsOk = () =>
     JSON.stringify({
       customerId: 'c-1',
       maxCards: 2,
+      remainingCards: 0,
       limitPerCard: 5000,
       cards: [
         { maskedNumber: '**** **** **** 4821', expiry: '12/31', limit: 5000, status: 'Active' },
@@ -24,6 +25,20 @@ const cardsOk = () =>
     }),
     { status: 200 },
   )
+const cardsOne = () =>
+  new Response(
+    JSON.stringify({
+      customerId: 'c-1',
+      maxCards: 2,
+      remainingCards: 1,
+      limitPerCard: 5000,
+      cards: [{ maskedNumber: '**** **** **** 4821', expiry: '12/31', limit: 5000, status: 'Active' }],
+    }),
+    { status: 200 },
+  )
+const created = () => new Response(JSON.stringify({ maskedNumber: '**** **** **** 1234', expiry: '12/31', limit: 5000, status: 'Active' }), { status: 201 })
+const conflict = () => new Response(JSON.stringify({ title: 'Conflict', status: 409 }), { status: 409 })
+const serverError = () => new Response(null, { status: 500 })
 const notFound = () => new Response(null, { status: 404 })
 // Intl pt-BR puts a non-breaking space after R$.
 const text = (el: HTMLElement) => el.textContent?.replace(/\u00a0/g, ' ')
@@ -31,7 +46,8 @@ const text = (el: HTMLElement) => el.textContent?.replace(/\u00a0/g, ' ')
 describe('PainelPage', () => {
   let proposals: Array<() => Response>
   let fallback: () => Response
-  let cards: Array<() => Response>
+  let cards: Array<() => Response | Promise<Response>>
+  let posts: Array<() => Response | Promise<Response>>
   let fetchMock: ReturnType<typeof vi.fn>
   let token: string
 
@@ -41,10 +57,12 @@ describe('PainelPage', () => {
     token = makeToken({ sub: 'c-1', name: 'Ana Souza' })
     proposals = []
     cards = []
+    posts = []
     fallback = notFound
-    fetchMock = vi.fn(async (url: string) => {
+    fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
       if (url === '/api/v1/auth/refresh') return new Response(JSON.stringify({ accessToken: token, tokenType: 'Bearer', expiresIn: 900 }), { status: 200 })
       if (url.startsWith('/api/v1/propostas/')) return (proposals.shift() ?? fallback)()
+      if (url.startsWith('/api/v1/cartoes/') && init?.method === 'POST') return (posts.shift() ?? serverError)()
       if (url.startsWith('/api/v1/cartoes/')) return (cards.shift() ?? notFound)()
       throw new Error(`unexpected fetch ${url}`)
     })
@@ -56,7 +74,8 @@ describe('PainelPage', () => {
   })
 
   const proposalCalls = () => fetchMock.mock.calls.filter((c) => String(c[0]).startsWith('/api/v1/propostas/'))
-  const cardCalls = () => fetchMock.mock.calls.filter((c) => String(c[0]).startsWith('/api/v1/cartoes/'))
+  const cardCalls = () => fetchMock.mock.calls.filter((c) => String(c[0]).startsWith('/api/v1/cartoes/') && c[1]?.method !== 'POST')
+  const postCalls = () => fetchMock.mock.calls.filter((c) => String(c[0]).startsWith('/api/v1/cartoes/') && c[1]?.method === 'POST')
   const advance = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
 
   async function setup() {
@@ -299,5 +318,191 @@ describe('PainelPage', () => {
     expect(cardCalls()).toHaveLength(11)
     expect(proposalCalls()).toHaveLength(1)
     expect(screen.getAllByRole('article')).toHaveLength(2)
+  })
+
+  async function setupWithOneCard() {
+    proposals = [() => approved()]
+    cards = [cardsOne]
+    const user = await setup()
+    await advance(0)
+    await advance(0)
+    return user
+  }
+  const orderButton = () => screen.getByRole('button', { name: 'Pedir outro cartão' })
+
+  it('PainelPage_remainingCards_showsOrderSlotAsButtonAfterIssuedCards', async () => {
+    // Arrange // Act
+    await setupWithOneCard()
+
+    // Assert
+    const items = within(screen.getByRole('list', { name: 'Seus cartões' })).getAllByRole('listitem')
+    expect(items).toHaveLength(2)
+    expect(within(items[0]).getByRole('article')).toBeInTheDocument()
+    const button = within(items[1]).getByRole('button', { name: 'Pedir outro cartão' })
+    expect(button).toHaveAttribute('type', 'button')
+    expect(button).toHaveTextContent('Pedir outro cartão')
+    expect(button).toBeEnabled()
+    expect(button.querySelector('svg')).not.toBeNull()
+    expect(button).toHaveClass('aspect-card', 'rounded-lg', 'border-2', 'border-dashed')
+  })
+
+  it('PainelPage_noRemainingCards_doesNotShowOrderSlot', async () => {
+    // Arrange
+    proposals = [() => approved()]
+    cards = [cardsOk]
+
+    // Act
+    await setup()
+    await advance(0)
+    await advance(0)
+
+    // Assert
+    expect(screen.getAllByRole('article')).toHaveLength(2)
+    expect(screen.queryByRole('button', { name: 'Pedir outro cartão' })).not.toBeInTheDocument()
+  })
+
+  it('PainelPage_clickOrderSlot_postsToCartoesAndShowsPendingState', async () => {
+    // Arrange
+    const user = await setupWithOneCard()
+    let release!: () => void
+    posts = [() => new Promise<Response>((resolve) => (release = () => resolve(created())))]
+
+    // Act
+    await user.click(orderButton())
+
+    // Assert
+    expect(postCalls()).toHaveLength(1)
+    expect(postCalls()[0][0]).toBe('/api/v1/cartoes/c-1')
+    const pending = screen.getByRole('button', { name: 'Pedindo cartão…' })
+    expect(pending).toHaveAttribute('aria-disabled', 'true')
+    expect(pending).toHaveAttribute('aria-busy', 'true')
+    cards = [cardsOk]
+    release()
+    await advance(0)
+  })
+
+  it('PainelPage_orderOk_refreshesListShowsNewCardAndHidesSlot', async () => {
+    // Arrange
+    const user = await setupWithOneCard()
+    posts = [created]
+    cards = [cardsOk]
+
+    // Act
+    await user.click(orderButton())
+    await advance(0)
+
+    // Assert
+    expect(cardCalls()).toHaveLength(2)
+    expect(screen.getAllByRole('article')).toHaveLength(2)
+    expect(screen.getByRole('article', { name: 'Cartão de crédito final 1234' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Pedir outro cartão' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('PainelPage_orderOk_slotStaysBusyAndIgnoresClicksUntilRefreshArrives', async () => {
+    // Arrange
+    const user = await setupWithOneCard()
+    posts = [created]
+    let release!: () => void
+    cards = [() => new Promise<Response>((resolve) => (release = () => resolve(cardsOk())))]
+    await user.click(orderButton())
+    await advance(0)
+
+    // Act
+    await user.click(screen.getByRole('button', { name: 'Pedindo cartão…' }))
+
+    // Assert
+    expect(screen.getByRole('button', { name: 'Pedindo cartão…' })).toHaveAttribute('aria-disabled', 'true')
+    expect(postCalls()).toHaveLength(1)
+    release()
+    await advance(0)
+  })
+
+  it('PainelPage_order409AndFailingRefresh_keepsCardsAndAlert', async () => {
+    // Arrange
+    const user = await setupWithOneCard()
+    posts = [() => new Response('{}', { status: 409 })]
+    cards = [() => new Response('{}', { status: 500 })]
+
+    // Act
+    await user.click(orderButton())
+    await advance(0)
+
+    // Assert
+    expect(screen.getByRole('alert')).toHaveTextContent('Você já tem o máximo de cartões.')
+    expect(screen.getAllByRole('article')).toHaveLength(1)
+    expect(cardCalls()).toHaveLength(2)
+  })
+
+  it('PainelPage_orderOk_keepsCurrentListOnScreenWhileRefetching', async () => {
+    // Arrange
+    const user = await setupWithOneCard()
+    posts = [created]
+    let release!: () => void
+    cards = [() => new Promise<Response>((resolve) => (release = () => resolve(cardsOk())))]
+
+    // Act
+    await user.click(orderButton())
+    await advance(0)
+
+    // Assert
+    expect(screen.getByRole('article', { name: 'Cartão de crédito final 4821' })).toBeInTheDocument()
+    expect(screen.queryByText('Seus cartões estão sendo emitidos.')).not.toBeInTheDocument()
+    release()
+    await advance(0)
+    expect(screen.getAllByRole('article')).toHaveLength(2)
+  })
+
+  it('PainelPage_order409_showsMaxMessageThenRefreshesAndHidesSlot', async () => {
+    // Arrange
+    const user = await setupWithOneCard()
+    posts = [conflict]
+    cards = [cardsOk]
+
+    // Act
+    await user.click(orderButton())
+    await advance(0)
+
+    // Assert
+    expect(screen.getByRole('alert')).toHaveTextContent('Você já tem o máximo de cartões.')
+    expect(cardCalls()).toHaveLength(2)
+    expect(screen.queryByRole('button', { name: 'Pedir outro cartão' })).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['500', () => serverError()],
+    ['network failure', () => Promise.reject(new TypeError('Failed to fetch'))],
+  ])('PainelPage_order%s_showsErrorMessageAndEnablesButtonAgain', async (_name, failure) => {
+    // Arrange
+    const user = await setupWithOneCard()
+    posts = [failure]
+
+    // Act
+    await user.click(orderButton())
+    await advance(0)
+
+    // Assert
+    expect(screen.getByRole('alert')).toHaveTextContent('Não foi possível pedir o cartão agora. Tente de novo.')
+    expect(orderButton()).toHaveAttribute('aria-disabled', 'false')
+    expect(orderButton()).not.toHaveAttribute('aria-busy', 'true')
+    expect(cardCalls()).toHaveLength(1)
+  })
+
+  it('PainelPage_orderErrorThenOk_canTryAgainAndSucceeds', async () => {
+    // Arrange
+    const user = await setupWithOneCard()
+    posts = [serverError, created]
+    await user.click(orderButton())
+    await advance(0)
+    cards = [cardsOk]
+
+    // Act
+    await user.click(orderButton())
+    await advance(0)
+
+    // Assert
+    expect(postCalls()).toHaveLength(2)
+    expect(screen.getAllByRole('article')).toHaveLength(2)
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 })
