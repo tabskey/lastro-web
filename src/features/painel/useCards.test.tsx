@@ -8,6 +8,7 @@ const cardsBody = () =>
     JSON.stringify({
       customerId: 'c-1',
       maxCards: 2,
+      remainingCards: 0,
       limitPerCard: 5000,
       cards: [
         { maskedNumber: '**** **** **** 4821', expiry: '12/31', limit: 5000, status: 'Active' },
@@ -62,6 +63,7 @@ describe('useCards', () => {
       kind: 'ready',
       value: {
         maxCards: 2,
+        remainingCards: 0,
         limitPerCard: 5000,
         cards: [
           { last4: '4821', expiry: '12/31', limit: 5000, status: 'Active' },
@@ -190,5 +192,48 @@ describe('useCards', () => {
     expect(result.current.state).toEqual({ kind: 'pending' })
     await advance(1000)
     expect(result.current.state.kind).toBe('ready')
+  })
+
+  it.each([
+    ['one remaining', { remainingCards: 1 }, 1],
+    ['field missing', {}, 0],
+  ])('useCards_%s_parsesRemainingCards', async (_name, extra, expected) => {
+    // Arrange
+    responses = [
+      () =>
+        new Response(
+          JSON.stringify({
+            customerId: 'c-1',
+            maxCards: 2,
+            limitPerCard: 5000,
+            ...extra,
+            cards: [{ maskedNumber: '**** **** **** 4821', expiry: '12/31', limit: 5000, status: 'Active' }],
+          }),
+          { status: 200 },
+        ),
+    ]
+
+    // Act
+    const { result } = renderHook(() => useCards('c-1', true))
+    await advance(0)
+
+    // Assert
+    expect(result.current.state).toMatchObject({ kind: 'ready', value: { remainingCards: expected } })
+  })
+
+  it('useCards_refresh_refetchesKeepingReadyValueAndShowsNewCards', async () => {
+    // Arrange
+    responses = [bodyWith([{ maskedNumber: '**** **** **** 4821', expiry: '12/31', limit: 5000, status: 'Active' }]), cardsBody]
+    const { result } = renderHook(() => useCards('c-1', true))
+    await advance(0)
+
+    // Act
+    act(() => result.current.refresh())
+
+    // Assert
+    expect(result.current.state).toMatchObject({ kind: 'ready', value: { cards: [{ last4: '4821' }] } })
+    await advance(0)
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(result.current.state).toMatchObject({ kind: 'ready', value: { cards: [{ last4: '4821' }, { last4: '1234' }] } })
   })
 })

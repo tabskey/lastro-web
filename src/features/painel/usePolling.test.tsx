@@ -138,4 +138,63 @@ describe('usePolling', () => {
     await advance(2000)
     expect(fetchMock).toHaveBeenCalledTimes(3)
   })
+
+  it('usePolling_refreshWhenReady_keepsReadyValueWhileRefetchingThenUpdates', async () => {
+    // Arrange
+    responses = [ok]
+    const { result } = renderHook(() => usePolling('/x', parse))
+    await advance(0)
+    let release!: () => void
+    fetchMock.mockImplementationOnce(
+      () => new Promise<Response>((resolve) => (release = () => resolve(new Response(JSON.stringify({ v: 8 }), { status: 200 })))),
+    )
+
+    // Act
+    act(() => result.current.refresh())
+    await advance(0)
+
+    // Assert
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(result.current.state).toEqual({ kind: 'ready', value: { v: 7 } })
+    release()
+    await advance(0)
+    expect(result.current.state).toEqual({ kind: 'ready', value: { v: 8 } })
+  })
+
+  it('usePolling_refreshWhenReady_neverPassesThroughLoading', async () => {
+    // Arrange
+    responses = [ok, () => new Response(JSON.stringify({ v: 9 }), { status: 200 })]
+    const seen: string[] = []
+    const { result } = renderHook(() => {
+      const r = usePolling('/x', parse)
+      seen.push(r.state.kind)
+      return r
+    })
+    await advance(0)
+    seen.length = 0
+
+    // Act
+    act(() => result.current.refresh())
+    await advance(0)
+
+    // Assert
+    expect(seen).not.toContain('loading')
+    expect(seen).not.toContain('pending')
+  })
+
+  it('usePolling_refreshFailsWhenReady_keepsReadyValueAndStopsFetching', async () => {
+    // Arrange
+    responses = [ok, () => new Response('{}', { status: 500 })]
+    const { result } = renderHook(() => usePolling('/x', parse))
+    await advance(0)
+
+    // Act
+    act(() => result.current.refresh())
+    await advance(0)
+    await advance(60000)
+
+    // Assert
+    expect(result.current.state).toEqual({ kind: 'ready', value: { v: 7 } })
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+  })
 })
